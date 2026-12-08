@@ -1,0 +1,266 @@
+Yes, exactly. **SuperAdmin, Admin, and Auditor should NOT have public Sign Up.** Their accounts are created by an authorized existing user:
+
+```text
+SuperAdmin
+   ├── creates Admin
+   └── creates Auditor
+
+Admin
+   └── creates Auditor
+
+Auditor
+   └── cannot create accounts
+```
+
+So we should **not build any registration page for these roles**.
+
+### The correct coding order
+
+Because authentication is the foundation, I would write the code in this order:
+
+#### 1. Backend User model — FIRST
+
+```text
+backend/src/models/User.js
+```
+
+This defines:
+
+* name
+* email
+* password
+* role
+* phone
+* auditorId
+* status
+* permissions/profile information
+
+Roles:
+
+```text
+superadmin
+admin
+auditor
+```
+
+---
+
+#### 2. Backend authentication
+
+```text
+backend/src/controllers/authController.js
+backend/src/routes/authRoutes.js
+backend/src/middleware/authMiddleware.js
+backend/src/middleware/roleMiddleware.js
+backend/src/utils/generateToken.js
+```
+
+This gives us:
+
+```text
+POST /api/auth/login
+GET  /api/auth/me
+POST /api/auth/change-password
+POST /api/auth/forgot-password
+POST /api/auth/reset-password
+```
+
+There is **NO**:
+
+```text
+❌ POST /api/auth/register
+```
+
+for public users.
+
+---
+
+#### 3. Frontend authentication
+
+```text
+frontend/src/services/api.ts
+frontend/src/services/authService.ts
+frontend/src/context/AuthContext.tsx
+frontend/src/hooks/useAuth.ts
+frontend/src/types/auth.ts
+frontend/src/types/user.ts
+```
+
+This handles:
+
+```text
+Login
+↓
+JWT
+↓
+Current User
+↓
+Role
+↓
+Protected Application
+```
+
+---
+
+#### 4. Route protection
+
+```text
+frontend/src/routes/ProtectedRoute.tsx
+frontend/src/routes/RoleRoute.tsx
+frontend/src/routes/AppRoutes.tsx
+```
+
+So:
+
+```text
+/superadmin/*  → superadmin only
+/admin/*       → admin only
+/auditor/*     → auditor only
+```
+
+---
+
+#### 5. Login pages
+
+You already have:
+
+```text
+frontend/src/pages/auth/
+├── Login.tsx
+├── AuditorLogin.tsx
+├── ForgotPassword.tsx
+├── ResetPassword.tsx
+└── ChangePassword.tsx
+```
+
+But I would actually **not create a separate authentication system for Auditor**.
+
+We can have either:
+
+```text
+/login
+```
+
+for all internal users, where the backend identifies the role,
+
+or separate UI pages:
+
+```text
+/admin/login
+/auditor/login
+```
+
+while still using the **same backend authentication system**.
+
+There is still no signup.
+
+---
+
+### 6. Account creation comes AFTER authentication
+
+Then we build:
+
+```text
+frontend/src/pages/superadmin/Admins.tsx
+frontend/src/pages/superadmin/Auditors.tsx
+frontend/src/pages/superadmin/AuditorDetails.tsx
+
+frontend/src/pages/admin/... 
+```
+
+Backend:
+
+```text
+backend/src/controllers/userController.js
+backend/src/controllers/auditorController.js
+
+backend/src/routes/userRoutes.js
+backend/src/routes/auditorRoutes.js
+```
+
+Then:
+
+```text
+SuperAdmin
+    ↓
+Create Admin
+    ↓
+Admin account
+
+SuperAdmin
+    ↓
+Create Auditor
+    ↓
+Auditor account
+
+Admin
+    ↓
+Create Auditor
+    ↓
+Auditor account
+```
+
+---
+
+### 7. Only then connect Auditor pages
+
+After authentication and account creation work:
+
+```text
+frontend/src/pages/auditor/
+├── Dashboard.tsx
+├── MyAudits.tsx
+├── AuditDetails.tsx
+├── PerformAudit.tsx
+├── AuditChecklist.tsx
+├── Evidence.tsx
+├── CorrectiveActions.tsx
+├── AuditSummary.tsx
+├── AuditHistory.tsx
+├── Notifications.tsx
+└── Profile.tsx
+```
+
+At that point we remove the demo/localStorage data and connect everything to the logged-in Auditor.
+
+---
+
+## So the FIRST files I want to work on are these
+
+**Don't start with Auditor pages. Start with authentication.**
+
+```text
+1. backend/src/models/User.js
+
+2. backend/src/controllers/authController.js
+
+3. backend/src/routes/authRoutes.js
+
+4. backend/src/middleware/authMiddleware.js
+
+5. backend/src/middleware/roleMiddleware.js
+
+6. backend/src/utils/generateToken.js
+
+7. frontend/src/services/api.ts
+
+8. frontend/src/services/authService.ts
+
+9. frontend/src/context/AuthContext.tsx
+
+10. frontend/src/hooks/useAuth.ts
+
+11. frontend/src/types/auth.ts
+
+12. frontend/src/types/user.ts
+
+13. frontend/src/routes/ProtectedRoute.tsx
+
+14. frontend/src/routes/RoleRoute.tsx
+
+15. frontend/src/routes/AppRoutes.tsx
+```
+
+**No Signup file. No public registration.**
+
+And importantly, we should **first inspect your existing versions** of these files before replacing anything, because your existing Admin/SuperAdmin authentication must continue working. If you send me **`User.js` first**, we'll start there and build the system step-by-step without breaking what you already have.
